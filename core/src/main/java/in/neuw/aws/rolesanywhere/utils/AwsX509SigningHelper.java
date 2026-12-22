@@ -7,6 +7,7 @@ import in.neuw.aws.rolesanywhere.credentials.models.X509CertificateChain;
 import lombok.SneakyThrows;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.http.entity.ContentType;
+import software.amazon.awssdk.core.exception.SdkException;
 import software.amazon.awssdk.http.*;
 import software.amazon.awssdk.regions.Region;
 import software.amazon.awssdk.regions.ServiceEndpointKey;
@@ -22,11 +23,15 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
 import java.security.*;
+import java.security.cert.CertificateEncodingException;
 import java.security.cert.CertificateException;
 import java.security.cert.X509Certificate;
 import java.time.Instant;
 import java.time.ZoneOffset;
 import java.time.format.DateTimeFormatter;
+import java.util.ArrayList;
+import java.util.Base64;
+import java.util.List;
 import java.util.Optional;
 import java.util.SortedMap;
 import java.util.TreeMap;
@@ -94,7 +99,7 @@ public class AwsX509SigningHelper {
         canonicalRequestBuilder.append(method).append(LINE_SEPARATOR)
                 .append(uri).append(LINE_SEPARATOR)
                 .append(EMPTY_STRING).append(LINE_SEPARATOR);
-        if (x509CertificateChain.getIntermediateCACertificate() == null) {
+        if (x509CertificateChain.getIntermediateCACertificates().isEmpty()) {
             canonicalHeaders = buildCanonicalHeaders(
                     host,
                     ContentType.APPLICATION_JSON.getMimeType(),
@@ -105,7 +110,7 @@ public class AwsX509SigningHelper {
                     .append(canonicalHeaders).append(LINE_SEPARATOR)
                     .append(signedHeaders().toLowerCase()).append(LINE_SEPARATOR);
         } else {
-            String chainCerts = convertToBase64PEMString(x509CertificateChain.getIntermediateCACertificate());
+            String chainCerts = resolveChainHeader(x509CertificateChain);
             canonicalHeaders = buildCanonicalHeaders(
                     host,
                     ContentType.APPLICATION_JSON.getMimeType(),
@@ -159,6 +164,27 @@ public class AwsX509SigningHelper {
         return headers.entrySet().stream()
                 .map(entry -> entry.getKey() + ":" + entry.getValue())
                 .collect(Collectors.joining(LINE_SEPARATOR)) + LINE_SEPARATOR;
+    }
+
+    /**
+     * Value of the X-Amz-X509-Chain header, the same value has to be signed and sent.
+     * A single intermediate keeps the encoding this library has always sent. More than one
+     * are sent as comma separated base64 encoded DER, same as the official AWS Java plugin.
+     */
+    static String resolveChainHeader(final X509CertificateChain x509CertificateChain) {
+        List<X509Certificate> intermediates = x509CertificateChain.getIntermediateCACertificates();
+        if (intermediates.size() == 1) {
+            return convertToBase64PEMString(intermediates.get(0));
+        }
+        List<String> encoded = new ArrayList<>();
+        for (X509Certificate intermediate : intermediates) {
+            try {
+                encoded.add(Base64.getEncoder().encodeToString(intermediate.getEncoded()));
+            } catch (CertificateEncodingException e) {
+                throw SdkException.builder().message("Error while encoding intermediate certificate").cause(e).build();
+            }
+        }
+        return String.join(",", encoded);
     }
 
     public static String resolveHostBasedOnRegion(final Region region) {
@@ -318,10 +344,10 @@ public class AwsX509SigningHelper {
         PrivateKey key = requesterDetails.getPrivateKey();
 
         String authHeader;
-        if (requesterDetails.getCertificateChain().getIntermediateCACertificate() != null) {
+        if (!requesterDetails.getCertificateChain().getIntermediateCACertificates().isEmpty()) {
             authHeader = awsSignedAuthHeader(instant, requesterDetails.getRegion(), contentToSign, signingAlgorithm, signedHeadersWithChain(), cert, key);
             sdkHttpFullRequestBuilder
-                    .putHeader(X_AMZ_X509_CHAIN, convertToBase64PEMString(requesterDetails.getCertificateChain().getIntermediateCACertificate()))
+                    .putHeader(X_AMZ_X509_CHAIN, resolveChainHeader(requesterDetails.getCertificateChain()))
                     .putHeader(AUTHORIZATION, authHeader);
         } else {
             authHeader = awsSignedAuthHeader(instant, requesterDetails.getRegion(), contentToSign, signingAlgorithm, signedHeaders(), cert, key);

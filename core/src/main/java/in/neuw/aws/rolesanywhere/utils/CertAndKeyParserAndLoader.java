@@ -298,7 +298,7 @@ public class CertAndKeyParserAndLoader {
                     x509CertificateChain.setRootCACertificate(cert);
                 } else if (ifX509CertIsCA(cert)){ // for intermediate CA
                     log.info("intermediate CA expires at, {}", cert.getNotAfter());
-                    x509CertificateChain.setIntermediateCACertificate(cert);
+                    x509CertificateChain.addIntermediateCACertificate(cert);
                 } else {
                     log.info("leaf cert expires at, {}", cert.getNotAfter());
                     x509CertificateChain.setLeafCertificate(cert); // leaf certificate
