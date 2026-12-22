@@ -132,7 +132,7 @@ public class AwsConfig {
 | Property                       | Default | Description                                     |
 |--------------------------------|---------|-------------------------------------------------|
 | `durationSeconds`              | `3600`  | Credential validity duration (900-3600 seconds) |
-| `roleSessionName`              | `null`  | Custom session name for the assumed role        |
+| `roleSessionName`              | `null`  | Custom session name, needs `acceptRoleSessionName` enabled on the profile |
 | `prefetch`                     | `true`  | Enable credential pre-fetching                  |
 | `asyncCredentialUpdateEnabled` | `false` | Enable asynchronous credential refresh          |
 

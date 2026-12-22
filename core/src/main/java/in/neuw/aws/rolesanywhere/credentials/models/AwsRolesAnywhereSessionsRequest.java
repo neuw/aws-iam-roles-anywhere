@@ -10,12 +10,14 @@ import lombok.experimental.Accessors;
 @Setter
 @Accessors(chain = true)
 @JsonInclude(JsonInclude.Include.NON_NULL)
-@JsonPropertyOrder({"roleArn", "profileArn", "trustAnchorArn", "sessionDuration"})
+@JsonPropertyOrder({"roleArn", "profileArn", "trustAnchorArn", "durationSeconds", "roleSessionName"})
 public class AwsRolesAnywhereSessionsRequest {
 
     private String roleArn;
     private String profileArn;
     private String trustAnchorArn;
     private Integer durationSeconds = 900;
+    // the profile must have acceptRoleSessionName enabled, else AWS denies the request
+    private String roleSessionName;
 
 }

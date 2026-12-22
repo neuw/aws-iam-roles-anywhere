@@ -109,6 +109,16 @@ class SessionsRequestTests {
         assertTrue(client.signatureMatches(leafOfFirst));
     }
 
+    @Test
+    void sendsRoleSessionNameOnlyWhenProvided() throws Exception {
+        RecordingHttpClient client = call("billing-service", leafOfFirst);
+
+        assertTrue(client.body.contains("\"roleSessionName\":\"billing-service\""));
+        assertTrue(client.signatureMatches(leafOfFirst));
+        assertFalse(call(null, leafOfFirst).body.contains("roleSessionName"));
+        assertFalse(call(" ", leafOfFirst).body.contains("roleSessionName"));
+    }
+
     private static RecordingHttpClient call(String roleSessionName, X509Certificate... chain) throws Exception {
         StringBuilder chainPem = new StringBuilder();
         for (X509Certificate certificate : chain) {

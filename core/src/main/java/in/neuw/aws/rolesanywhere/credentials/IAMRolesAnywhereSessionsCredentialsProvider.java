@@ -129,6 +129,7 @@ public class IAMRolesAnywhereSessionsCredentialsProvider
             this.jsonMapper(jsonMapper);
             this.region = awsRolesAnywhereProperties.getRegion();
             this.durationSeconds = awsRolesAnywhereProperties.getDurationSeconds();
+            this.roleSessionName = awsRolesAnywhereProperties.getRoleSessionName();
             this.roleArn = awsRolesAnywhereProperties.getRoleArn();
             this.profileArn = awsRolesAnywhereProperties.getProfileArn();
             this.trustAnchorArn = awsRolesAnywhereProperties.getTrustAnchorArn();
@@ -197,7 +198,8 @@ public class IAMRolesAnywhereSessionsCredentialsProvider
                     .setRoleArn(this.roleArn)
                     .setProfileArn(this.profileArn)
                     .setTrustAnchorArn(this.trustAnchorArn)
-                    .setDurationSeconds(this.durationSeconds);
+                    .setDurationSeconds(this.durationSeconds)
+                    .setRoleSessionName(StringUtils.isBlank(this.roleSessionName) ? null : this.roleSessionName);
         }
 
         private void initRestClient() {
